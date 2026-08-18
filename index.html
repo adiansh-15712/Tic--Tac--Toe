@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Tic Tac Toe</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; display:flex; justify-content:center; align-items:center;
+  font-family:Arial,Helvetica,sans-serif; color:#fff;
+  background:radial-gradient(circle at top,#243b67,#101526 65%);
+}
+.game{width:min(94vw,620px); text-align:center; padding:24px}
+h1{margin:0 0 8px;font-size:clamp(32px,7vw,54px)}
+.subtitle{opacity:.75;margin-bottom:18px}
+.panel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+  border-radius:22px;padding:20px;box-shadow:0 20px 60px #0006;backdrop-filter:blur(12px)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+select,button{border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:bold}
+select{background:#151d33;color:white;border:1px solid #ffffff22}
+button{cursor:pointer;background:#fff;color:#101526;transition:.15s}
+button:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.buttons{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:15px}
+.board{width:min(86vw,420px);aspect-ratio:1;margin:18px auto;display:grid;
+  grid-template-columns:repeat(3,1fr);gap:9px}
+.cell{font-size:clamp(48px,13vw,86px);background:#ffffff12;color:#fff;
+  border:2px solid #ffffff18;border-radius:18px;display:flex;align-items:center;
+  justify-content:center;cursor:pointer;aspect-ratio:1}
+.cell:hover{background:#ffffff20}
+.cell.x{color:#65d8ff}.cell.o{color:#ff86c8}
+.status{font-size:20px;font-weight:bold;min-height:26px}
+.score{display:flex;justify-content:center;gap:24px;margin:8px 0;color:#ddd}
+.score b{color:#fff}
+.small{font-size:12px;opacity:.6;margin-top:14px}
+
+.overlay{
+  position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(5,8,20,.72);backdrop-filter:blur(8px);z-index:10;padding:20px;
+}
+.overlay.show{display:flex}
+.popup{
+  width:min(90vw,390px);padding:30px 24px;text-align:center;border-radius:24px;
+  background:linear-gradient(145deg,#202b4b,#11182c);border:1px solid #ffffff25;
+  box-shadow:0 25px 80px #0009;animation:pop .22s ease-out;
+}
+.popup-icon{font-size:58px;margin-bottom:8px}
+.popup h2{font-size:32px;margin:5px 0 10px}
+.popup p{font-size:18px;opacity:.85;margin:0 0 20px}
+@keyframes pop{from{transform:scale(.75);opacity:0}to{transform:scale(1);opacity:1}}
+
+@media(max-width:500px){.controls{grid-template-columns:1fr}.panel{padding:15px}}
+</style>
+</head>
+<body>
+
+<div id="resultOverlay" class="overlay">
+  <div class="popup">
+    <div id="popupIcon" class="popup-icon">🏆</div>
+    <h2 id="popupTitle">Congratulations!</h2>
+    <p id="popupMessage"></p>
+    <button id="popupNewGame">🔄 Play Again</button>
+  </div>
+</div>
+
+<div class="game">
+  <h1>⚡ Tic Tac Toe</h1>
+  <div class="subtitle">Classic rules. Smarter opponents. Your choice.</div>
+  <div class="panel">
+    <div class="controls">
+      <select id="mode">
+        <option value="bot">Player vs Bot</option>
+        <option value="pvp">Player vs Player</option>
+      </select>
+      <select id="level">
+        <option value="easy">Easy Bot</option>
+        <option value="medium" selected>Medium Bot</option>
+        <option value="hard">Hard Bot</option>
+        <option value="impossible">Impossible Bot</option>
+      </select>
+    </div>
+
+    <div class="score">
+      <span>❌ <b id="xScore">0</b></span>
+      <span>Draws <b id="drawScore">0</b></span>
+      <span>⭕ <b id="oScore">0</b></span>
+    </div>
+
+    <div id="status" class="status">Your turn — X</div>
+    <div id="board" class="board"></div>
+
+    <div class="buttons">
+      <button id="newGame">🔄 New Game</button>
+      <button id="music">🔊 Music: ON</button>
+      <button id="resetScore">🗑️ Reset Score</button>
+    </div>
+    <div class="small">Background music is generated in your browser — no audio file is required.</div>
+  </div>
+</div>
+
+<script>
+const boardEl=document.getElementById("board");
+const statusEl=document.getElementById("status");
+const modeEl=document.getElementById("mode");
+const levelEl=document.getElementById("level");
+const xScoreEl=document.getElementById("xScore");
+const oScoreEl=document.getElementById("oScore");
+const drawScoreEl=document.getElementById("drawScore");
+const resultOverlay=document.getElementById("resultOverlay");
+const popupIcon=document.getElementById("popupIcon");
+const popupTitle=document.getElementById("popupTitle");
+const popupMessage=document.getElementById("popupMessage");
+const popupNewGame=document.getElementById("popupNewGame");
+
+function showResultPopup(result){
+  if(result==="D"){
+    popupIcon.textContent="🤝";
+    popupTitle.textContent="It's a Draw!";
+    popupMessage.textContent="Nobody won this round. Try again!";
+  }else if(modeEl.value==="bot"){
+    if(result==="X"){
+      popupIcon.textContent="🎉";
+      popupTitle.textContent="Congratulations!";
+      popupMessage.textContent="You won the game! 🏆";
+    }else{
+      popupIcon.textContent="😢";
+      popupTitle.textContent="You Lose!";
+      popupMessage.textContent="The bot won this round. Better luck next time!";
+    }
+  }else{
+    popupIcon.textContent="🏆";
+    popupTitle.textContent="Congratulations!";
+    popupMessage.textContent=`Player ${result} won the game!`;
+  }
+  resultOverlay.classList.add("show");
+}
+
+function hideResultPopup(){
+  resultOverlay.classList.remove("show");
+}
+
+popupNewGame.onclick=()=>{
+  hideResultPopup();
+  newGame();
+};
+
+
+let board=Array(9).fill("");
+let current="X", gameOver=false, botThinking=false;
+let scores={X:0,O:0,D:0};
+let musicOn=true, audioCtx=null, musicTimer=null, musicStep=0;
+
+const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function render(){
+  boardEl.innerHTML="";
+  board.forEach((v,i)=>{
+    const c=document.createElement("button");
+    c.className="cell "+(v?v.toLowerCase():"");
+    c.textContent=v;
+    c.setAttribute("aria-label","Cell "+(i+1));
+    c.onclick=()=>play(i);
+    boardEl.appendChild(c);
+  });
+  xScoreEl.textContent=scores.X; oScoreEl.textContent=scores.O; drawScoreEl.textContent=scores.D;
+}
+
+function winner(b=board){
+  for(const [a,c,d] of wins) if(b[a] && b[a]===b[c] && b[a]===b[d]) return b[a];
+  if(b.every(Boolean)) return "D";
+  return null;
+}
+
+function play(i){
+  if(gameOver||botThinking||board[i]) return;
+  if(modeEl.value==="bot" && current==="O") return;
+  board[i]=current; render();
+  const result=winner();
+  if(result){finish(result);return;}
+  current=current==="X"?"O":"X";
+  updateStatus();
+  if(modeEl.value==="bot" && current==="O") botMove();
+}
+
+function updateStatus(){
+  if(gameOver)return;
+  if(modeEl.value==="pvp") statusEl.textContent=`Player ${current}'s turn`;
+  else statusEl.textContent=current==="X"?"Your turn — X":"Bot is thinking…";
+}
+
+function finish(result){
+  gameOver=true;
+  if(result==="D"){scores.D++;statusEl.textContent="🤝 It's a draw!";}
+  else{scores[result]++;statusEl.textContent=`🎉 ${result==="X"?"X wins!":"O wins!"}`;}
+  render();
+  setTimeout(()=>showResultPopup(result),180);
+}
+
+function newGame(){
+  hideResultPopup();
+  board=Array(9).fill(""); current="X"; gameOver=false; botThinking=false;
+  render(); updateStatus();
+}
+
+function randomMove(){
+  const empty=board.map((v,i)=>v?null:i).filter(i=>i!==null);
+  return empty[Math.floor(Math.random()*empty.length)];
+}
+
+function winningMove(player){
+  for(const i of board.map((v,i)=>v?null:i).filter(i=>i!==null)){
+    board[i]=player;
+    const w=winner();
+    board[i]="";
+    if(w===player)return i;
+  }
+  return null;
+}
+
+function minimax(b, maximizing){
+  const r=winner(b);
+  if(r==="O")return 10;
+  if(r==="X")return -10;
+  if(r==="D")return 0;
+  const empty=b.map((v,i)=>v?null:i).filter(i=>i!==null);
+  if(maximizing){
+    let best=-Infinity;
+    for(const i of empty){b[i]="O";best=Math.max(best,minimax(b,false));b[i]="";}
+    return best;
+  }else{
+    let best=Infinity;
+    for(const i of empty){b[i]="X";best=Math.min(best,minimax(b,true));b[i]="";}
+    return best;
+  }
+}
+
+function bestMove(){
+  const empty=board.map((v,i)=>v?null:i).filter(i=>i!==null);
+  let best=-Infinity, move=empty[0];
+  for(const i of empty){
+    board[i]="O";
+    const score=minimax(board,false);
+    board[i]="";
+    if(score>best){best=score;move=i;}
+  }
+  return move;
+}
+
+function botMove(){
+  botThinking=true;
+  setTimeout(()=>{
+    if(gameOver)return;
+    let move;
+    const level=levelEl.value;
+    const empty=board.filter(v=>!v).length;
+
+    if(level==="easy"){
+      move=randomMove();
+    }else if(level==="medium"){
+      move=winningMove("O");
+      if(move===null) move=winningMove("X");
+      if(move===null && Math.random()<0.5 && !board[4]) move=4;
+      if(move===null) move=randomMove();
+    }else if(level==="hard"){
+      move=winningMove("O");
+      if(move===null) move=winningMove("X");
+      if(move===null && !board[4]) move=4;
+      if(move===null) move=bestMove();
+    }else{
+      move=bestMove();
+    }
+
+    if(move!==undefined && move!==null)board[move]="O";
+    botThinking=false; render();
+    const result=winner();
+    if(result){finish(result);return;}
+    current="X"; updateStatus();
+  }, level==="easy"?250:500);
+}
+
+modeEl.onchange=()=>{
+  levelEl.disabled=modeEl.value==="pvp";
+  newGame();
+};
+levelEl.onchange=newGame;
+document.getElementById("newGame").onclick=newGame;
+document.getElementById("resetScore").onclick=()=>{
+  scores={X:0,O:0,D:0}; newGame();
+};
+
+/* Simple procedural background music using Web Audio API */
+function startMusic(){
+  if(!musicOn)return;
+  if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();
+  if(musicTimer)return;
+  const notes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23];
+  musicTimer=setInterval(()=>{
+    if(!musicOn)return;
+    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    osc.type="sine";
+    osc.frequency.value=notes[musicStep%notes.length];
+    gain.gain.setValueAtTime(0.0001,audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.035,audioCtx.currentTime+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.28);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();osc.stop(audioCtx.currentTime+0.3);
+    musicStep++;
+  },360);
+}
+
+function stopMusic(){
+  clearInterval(musicTimer); musicTimer=null;
+}
+document.getElementById("music").onclick=()=>{
+  musicOn=!musicOn;
+  document.getElementById("music").textContent=musicOn?"🔊 Music: ON":"🔇 Music: OFF";
+  if(musicOn)startMusic(); else stopMusic();
+};
+
+document.body.addEventListener("click",()=>startMusic(),{once:true});
+levelEl.disabled=false;
+render(); updateStatus();
+</script>
+</body>
+</html>
